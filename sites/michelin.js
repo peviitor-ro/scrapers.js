@@ -100,6 +100,10 @@ const getJobs = async () => {
     ...scraper.config.headers,
     "Content-Type": "application/json",
     Accept: "application/json",
+    "User-Agent":
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    Origin: "https://michelinhr.wd3.myworkdayjobs.com",
+    Referer: "https://michelinhr.wd3.myworkdayjobs.com/en-US/Michelin",
   };
   scraper.headers = scraper.config;
 
@@ -122,17 +126,24 @@ const getJobs = async () => {
 
     for (const item of items) {
       const job_title = item.title;
-      const job_link = `${JOB_URL_PREFIX}${item.externalPath}`;
-      const remote = item.remoteType ? [item.remoteType.toLowerCase()] : [];
+      const externalPath = item.externalPath;
 
-      let rawLocations = item.locationsText
+      if (!job_title || !externalPath) {
+        continue;
+      }
+
+      const job_link = `${JOB_URL_PREFIX}${externalPath}`;
+      const remote = item.remoteType ? [item.remoteType.toLowerCase()] : [];
+      const locationsText = item.locationsText || "";
+
+      let rawLocations = locationsText
         .split(",")
         .map((location) => location.trim())
         .filter(Boolean);
 
       if (
         !rawLocations.length ||
-        item.locationsText.includes("Locations") ||
+        locationsText.includes("Locations") ||
         rawLocations.some((location) =>
           location.toLowerCase().startsWith("euromaster"),
         )
