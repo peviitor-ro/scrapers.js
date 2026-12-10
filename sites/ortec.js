@@ -1,70 +1,51 @@
-const https = require("https");
 const { translate_city } = require("../utils.js");
 const {
+  Scraper,
   postApiPeViitor,
   generateJob,
   getParams,
 } = require("peviitor_jsscraper");
+const { Counties } = require("../getTownAndCounty.js");
 
-const URL = "https://ortec.com/en/careers/find-jobs/jobs?countries=romania";
+const _counties = new Counties();
 
-const requestText = (url) =>
-  new Promise((resolve, reject) => {
-    const req = https.get(
-      url,
-      {
-        rejectUnauthorized: false,
-        headers: {
-          "User-Agent": "Mozilla/5.0",
-        },
-      },
-      (res) => {
-        let body = "";
-
-        res.on("data", (chunk) => {
-          body += chunk;
-        });
-
-        res.on("end", () => resolve(body));
-      },
-    );
-
-    req.setTimeout(15000, () => {
-      req.destroy(new Error(`Request timed out for ${url}`));
-    });
-
-    req.on("error", reject);
-  });
+const URL =
+  "https://ortec.com/careers/jobs?city=Bucharest";
 
 const getJobs = async () => {
-  let body;
+  const scraper = new Scraper(URL);
+  const res = await scraper.get_soup("HTML");
 
-  try {
-    body = await requestText(URL);
-  } catch {
-    return [];
+  const items = res.findAll("li", { class: "list-none" });
+
+  const jobs = [];
+
+  for (const item of items) {
+    const card = item.find("div", { class: "group" });
+    if (!card) continue;
+
+    const cityContainer = card.find("div", { class: "text-kicker-1" });
+    if (!cityContainer) continue;
+
+    const citySpans = cityContainer.findAll("span");
+    const cityRaw = citySpans[0] ? citySpans[0].text.trim() : "";
+    if (cityRaw.toLowerCase() !== "bucharest") continue;
+
+    const titleLink = card.find("a", { class: "card-link" });
+    if (!titleLink) continue;
+
+    const job_title = titleLink.text.trim();
+    const job_link = `https://ortec.com${titleLink.attrs.href}`;
+
+    const city = translate_city(cityRaw);
+
+    const { city: c, county: co } = await _counties.getCounties(city);
+
+    const job = generateJob(job_title, job_link, "Romania", [c], co);
+    jobs.push(job);
   }
 
-  const match = body.match(
-    /\\"items\\":\[\{\\"title\\":\\"([^"\\]+)\\".*?\\"description\\":\\"([^"\\]+)\\".*?\\"url\\":\\"([^"\\]+)\\".*?\\"cardVariation\\":\\"career\\"/,
-  );
-
-  if (!match) {
-    return [];
-  }
-
-  const [, job_title, city, jobPath] = match;
-  const finalCity = translate_city(city);
-
-  return [
-    generateJob(
-      job_title,
-      `https://ortec.com${jobPath}`,
-      "Romania",
-      finalCity,
-      ["Bucuresti"],
-    ),
-  ];
+  return jobs;
 };
 
 const run = async () => {
