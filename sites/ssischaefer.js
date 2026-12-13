@@ -5,7 +5,7 @@ const {
   getParams,
 } = require("peviitor_jsscraper");
 
-const URL = "https://jobs.ssi-schaefer.com/go/All-Jobs/9108855/";
+const URL = "https://www.ssi-schaefer.com/service/vacancysearch/ro-ro/1319586?query=&query-mobile=&locations=&modesOfEmployment=&taskArea=&query-desktop=&sortcriteria=";
 
 const getJobs = async () => {
   const jobs = [];
@@ -23,14 +23,15 @@ const getJobs = async () => {
   await new Promise((resolve) => setTimeout(resolve, 5000));
 
   const jobData = await page.evaluate(() => {
-    const tiles = document.querySelectorAll(".job-tile");
-    return Array.from(tiles).map((tile) => {
-      const titleLink = tile.querySelector(".jobTitle-link");
-      const locationDiv = tile.querySelector(".location");
+    const results = document.querySelectorAll(".result");
+    return Array.from(results).map((result) => {
+      const titleEl = result.querySelector("h3.heading-2");
+      const linkEl = result.querySelector("a.result__link");
+      const locationEl = result.querySelector(".job-list-location");
       return {
-        title: titleLink ? titleLink.textContent.trim() : null,
-        link: titleLink ? titleLink.href : null,
-        location: locationDiv ? locationDiv.textContent.trim() : null,
+        title: titleEl ? titleEl.textContent.trim() : null,
+        link: linkEl ? linkEl.href : null,
+        location: locationEl ? locationEl.textContent.replace("Locaţii:", "").trim() : null,
       };
     });
   });
