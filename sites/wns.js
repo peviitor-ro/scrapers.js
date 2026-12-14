@@ -8,8 +8,8 @@ const {
 const { Counties } = require("../getTownAndCounty.js");
 
 const _counties = new Counties();
-const URL =
-  "https://careers.smartrecruiters.com/WNSGlobalServices144?search=romania";
+const BASE_URL = "https://careers.smartrecruiters.com/WNSGlobalServices144";
+const API_URL = "https://careers.smartrecruiters.com/WNSGlobalServices144/api/groups";
 
 const getLocations = async (locationText) => {
   const cityLabel = locationText
@@ -26,74 +26,94 @@ const getLocations = async (locationText) => {
 };
 
 const getJobs = async () => {
-  const scraper = new Scraper(URL);
-  const soup = await scraper.get_soup("HTML");
   const jobs = [];
-  const sections =
-    soup.find("div", { class: "js-openings-load" })?.findAll("section") || [];
+  let page = 0;
+  let hasMore = true;
 
-  for (const section of sections) {
-    const locationTitle = section
-      .findAll("h3")
-      .find((node) =>
-        (node.attrs?.class || "").includes(
-          "opening-title title display--inline-block text--default",
-        ),
-      )
-      ?.text.trim();
+  while (hasMore) {
+    const apiUrl = `${API_URL}?page=${page}`;
+    const scraper = new Scraper(apiUrl);
+    const soup = await scraper.get_soup("HTML");
 
-    if (!locationTitle) {
-      continue;
+    const sections = soup.findAll("section", { class: "openings-section" });
+    
+    if (sections.length === 0) {
+      hasMore = false;
+      break;
     }
 
-    const { cities, counties } = await getLocations(locationTitle);
-    const jobsElements = section
-      .findAll("li")
-      .filter((node) => (node.attrs?.class || "").includes("opening-job"));
+    let romaniaFound = false;
 
-    for (const job of jobsElements) {
-      const linkNode = job
-        .findAll("a")
+    for (const section of sections) {
+      const locationTitle = section
+        .findAll("h3")
         .find((node) =>
-          (node.attrs?.class || "").includes("link--block details"),
-        );
-      const titleNode = job
-        .findAll("h4")
-        .find((node) =>
-          (node.attrs?.class || "").includes(
-            "details-title job-title link--block-target",
-          ),
-        );
-      const description =
-        job
-          .findAll("p")
-          .find((node) =>
-            (node.attrs?.class || "").includes("details-desc job-desc"),
-          )
-          ?.text.trim() || "";
+          (node.attrs?.class || "").includes("opening-title"),
+        )
+        ?.text.trim();
 
-      if (!linkNode || !titleNode) {
+      if (!locationTitle || !locationTitle.includes("Romania")) {
         continue;
       }
 
-      const remote = [];
-      if (description.includes("Remote")) {
-        remote.push("remote");
-      }
-      if (description.includes("Hybrid")) {
-        remote.push("hybrid");
-      }
+      romaniaFound = true;
+      const { cities, counties } = await getLocations(locationTitle);
+      const jobsElements = section
+        .findAll("li")
+        .filter((node) => (node.attrs?.class || "").includes("opening-job"));
 
-      jobs.push(
-        generateJob(
-          titleNode.text.trim(),
-          linkNode.attrs.href,
-          "Romania",
-          cities,
-          counties,
-          remote,
-        ),
-      );
+      for (const job of jobsElements) {
+        const linkNode = job
+          .findAll("a")
+          .find((node) =>
+            (node.attrs?.class || "").includes("link--block details"),
+          );
+        const titleNode = job
+          .findAll("h4")
+          .find((node) =>
+            (node.attrs?.class || "").includes("details-title job-title"),
+          );
+        const description =
+          job
+            .findAll("p")
+            .find((node) =>
+              (node.attrs?.class || "").includes("details-desc job-desc"),
+            )
+            ?.text.trim() || "";
+
+        if (!linkNode || !titleNode) {
+          continue;
+        }
+
+        const remote = [];
+        if (description.includes("Remote")) {
+          remote.push("remote");
+        }
+        if (description.includes("Hybrid")) {
+          remote.push("hybrid");
+        }
+
+        jobs.push(
+          generateJob(
+            titleNode.text.trim(),
+            linkNode.attrs.href,
+            "Romania",
+            cities,
+            counties,
+            remote,
+          ),
+        );
+      }
+    }
+
+    if (!romaniaFound && page > 0) {
+      hasMore = false;
+    }
+
+    page++;
+    
+    if (page > 20) {
+      hasMore = false;
     }
   }
 
