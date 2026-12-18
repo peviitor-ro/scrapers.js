@@ -20,15 +20,21 @@ const getJobs = async () => {
     "Accept-Language": "en-US,en;q=0.9",
     Referer: "https://jobs.keysight.com/",
   };
+  scraper.config.timeout = 15000;
 
-  let res = await scraper.get_soup("JSON");
+  let res;
+  try {
+    res = await scraper.get_soup("JSON");
+  } catch (error) {
+    console.log("Could not fetch Keysight jobs:", error.message);
+    return [];
+  }
 
   const jobs = [];
-
-  const items = res.jobs;
+  const items = res && Array.isArray(res.jobs) ? res.jobs : [];
 
   for (const item of items) {
-    const job = item.data;
+    const job = item.data || {};
     const job_title = job.title;
     const job_link = "https://jobs.keysight.com/external/jobs/" + job.slug;
     const city = job.city;
@@ -62,6 +68,10 @@ const run = async () => {
   const logo =
     "https://rmkcdn.successfactors.com/b5c39f83/8331f5be-826f-4ccf-ae53-f.png";
   const jobs = await getJobs();
+  if (jobs.length === 0) {
+    console.log("No jobs found for Keysight");
+    return;
+  }
   const params = getParams(company, logo);
   postApiPeViitor(jobs, params);
 };
