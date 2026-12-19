@@ -11,6 +11,19 @@ const _counties = new Counties();
 const API_URL =
   "https://careers.se.com/api/jobs?keywords=Romania&lang=en-US&page=1&sortBy=relevance&descending=false&internal=false";
 
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const getSoupWithRetry = async (scraper, type, retries = 3) => {
+  for (let attempt = 1; attempt <= retries; attempt += 1) {
+    try {
+      return await scraper.get_soup(type);
+    } catch (error) {
+      if (attempt === retries) throw error;
+      await delay(attempt * 2000);
+    }
+  }
+};
+
 const getRomaniaLocations = (jobElement) => {
   const locations = [];
 
@@ -56,9 +69,25 @@ const getCitiesAndCounties = async (locations) => {
 };
 
 const getJobs = async () => {
-  const scraper = new Scraper(API_URL);
-  const res = await scraper.get_soup("JSON");
   const jobs = [];
+  const scraper = new Scraper(API_URL);
+  scraper.config.headers = {
+    ...scraper.config.headers,
+    Accept: "application/json, text/plain, */*",
+    "Accept-Language": "en-US,en;q=0.9",
+    "User-Agent":
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+  };
+  scraper.config.timeout = 30000;
+
+  let res;
+  try {
+    res = await getSoupWithRetry(scraper, "JSON");
+  } catch (error) {
+    console.error(`Failed to fetch jobs from ${API_URL}: ${error.message}`);
+    return jobs;
+  }
+
   const items = res.jobs || [];
 
   for (const item of items) {
